@@ -1,4 +1,4 @@
-.PHONY: p2-setup p2-build p2-test p2-docs p2-mf-validate p2-layer-test p2-smoke p2-parity p2-naive-parity p3-setup p3-export p3-set-path p3-refresh p3-static-test p3-compiler-test p3-live-test p3-layer-test p3-parity p3-traps setup gcp-check snapshot world bq-load bq-build bq-test agent-smoke cube-up cube-test eval compare compare-cross failures test lint
+.PHONY: jev-setup jev-dataset jev-test jev-freeze jev-run jev-rejudge-estimate jev-analyze jev-robustness p2-setup p2-build p2-test p2-docs p2-mf-validate p2-layer-test p2-smoke p2-parity p2-naive-parity p3-setup p3-export p3-set-path p3-refresh p3-static-test p3-compiler-test p3-live-test p3-layer-test p3-parity p3-traps setup gcp-check snapshot world bq-load bq-build bq-test agent-smoke cube-up cube-test eval compare compare-cross failures test lint
 
 BACKEND ?= cube
 PROVIDER ?= gemini
@@ -119,3 +119,33 @@ p3-parity:
 
 p3-traps:
 	uv run python project3-powerbi-tmdl/traps.py
+
+# Experiment J1: Jev as a cheap judge (project4-jev-judge)
+jev-setup:
+	uv sync --group jev
+
+jev-dataset:
+	uv run python project4-jev-judge/build_dataset.py
+
+jev-test:
+	uv run pytest tests/test_jev_judge_checks.py tests/test_jev_judge_criteria.py tests/test_jev_judge_logic.py -q
+
+jev-freeze:
+	uv run python project4-jev-judge/criteria.py
+
+jev-run:
+	uv run python project4-jev-judge/run.py judge
+
+# Free (token counting only). The paid re-judge is `claude_rejudge.py run --max-usd N`, deliberately not a make target.
+jev-rejudge-estimate:
+	uv run python project4-jev-judge/claude_rejudge.py estimate
+
+jev-analyze:
+	uv run python project4-jev-judge/analyze.py
+
+# J-5: two cache-bypassed re-runs, the numeric ablation, and jev-1.14.0 (all cents)
+jev-robustness:
+	uv run python project4-jev-judge/run.py judge --rerun-tag rerun1
+	uv run python project4-jev-judge/run.py judge --rerun-tag rerun2
+	uv run python project4-jev-judge/ablation.py run
+	uv run python project4-jev-judge/run.py judge --model jev-1.14.0

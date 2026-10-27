@@ -33,9 +33,13 @@ project2 = [
 project3 = [
     "pythonnet==3.2.1",
 ]
+# Experiment J1 (project4-jev-judge): TypeSafe Jev as a cheap judge. Checked 2026-10-22.
+jev = [
+    "typesafe-sdk==0.7.5",
+]
 
 [tool.uv]
-default-groups = ["dev", "project2", "project3"]
+default-groups = ["dev", "project2", "project3", "jev"]
 
 [build-system]
 requires = ["hatchling"]

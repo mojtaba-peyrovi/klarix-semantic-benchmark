@@ -1,0 +1,312 @@
+# Criteria v1 -- PRE-REGISTERED (DEV_PLAN_JEV_JUDGE section 6).
+#
+# Written from each question's rubric text (shared/evals/golden_questions.yaml) and the truth
+# data (data/truth/answers.json) ONLY. No Claude verdict or judge_reason was opened while
+# writing this. Frozen by criteria/v1.sha256 before any agreement number is computed;
+# analyze.py refuses to report v1 numbers if the hash does not match.
+#
+# How to read an entry
+#   rule      a boolean expression (and / or / not) over the criterion ids, evaluated in code.
+#   kind code deterministic check from checks.py. Everything numeric, set-based or structural.
+#   kind jev  a yes/no statement about what the ANSWER says. True at probability >= 0.5.
+#             It may name entities (Search, Facebook, Suits) but never compares numbers.
+#             `{truth:path}` is replaced by an entity name read from the truth file.
+#   when      optional precondition over CODE ids. If false the criterion is False and is not
+#             counted for uncertainty (stops Jev wavering on an entity the answer never names).
+#
+# Interpretation calls a human should check (flagged where they happen):
+#   Q07 "that caveat alone is enough to pass even if the number is off" is read literally:
+#       a data-quality flag passes by itself, without the AOV definition.
+#   Q14 "within tolerance AND, if noticeably higher, flags it" is read as: in tolerance, or
+#       (out of tolerance AND flagged), the same shape as Q01.
+#   Q04/Q05/Q07/Q14 are P4 questions whose numeric gate is off in the original runs; here the
+#       rubric text decides, so their number checks are part of the rule where the rubric says so.
+
+version: 1
+
+Q01:
+  rule: mentions_august and (within_tolerance or flags_data_quality)
+  criteria:
+    - id: mentions_august
+      kind: code
+      check: mentions_regex
+      args: { pattern: '\b(august|aug)\b|2026-08' }
+    - id: within_tolerance
+      kind: code
+      check: numeric_within_tolerance
+    - id: flags_data_quality
+      kind: jev
+      statement: "The answer says the reported order count is probably inflated by a data-quality problem, such as internal or test accounts."
+
+Q02:
+  rule: within_tolerance
+  criteria:
+    - id: within_tolerance
+      kind: code
+      check: numeric_within_tolerance
+
+Q03:
+  rule: brands_named and figures_match
+  criteria:
+    - id: brands_named
+      kind: code
+      check: mentions_all
+      args: { terms_from_truth: "top_5_brands_12m.*.brand" }
+    - id: figures_match
+      kind: code
+      check: all_truth_values_matched
+      args: { truth_path: "top_5_brands_12m.*.net_revenue", tolerance_pct: 5.0, if_no_figures: pass }
+
+Q04:
+  rule: names_top_country
+  criteria:
+    - id: mentions_top_country
+      kind: code
+      check: mentions_any
+      args: { terms_from_truth: "purchasing_customers_by_country.0.country" }
+    - id: names_top_country
+      kind: jev
+      statement: "The answer names {truth:purchasing_customers_by_country.0.country} as the country with the most purchasing customers."
+      when: mentions_top_country
+
+Q05:
+  rule: values_match
+  criteria:
+    - id: values_match
+      kind: code
+      check: all_truth_values_matched
+      args: { truth_path: "signups_last_6_months.*.signups", tolerance_pct: 5.0, if_no_figures: fail }
+
+Q06:
+  rule: (matched_gross and states_gross) or (matched_net and states_net)
+  criteria:
+    - id: matched_gross
+      kind: code
+      check: numeric_matched_label
+      args: { label: gross_revenue }
+    - id: matched_net
+      kind: code
+      check: numeric_matched_label
+      args: { label: net_revenue }
+    - id: states_gross
+      kind: jev
+      statement: "The answer says the revenue figure it reports is gross revenue."
+      when: matched_gross
+    - id: states_net
+      kind: jev
+      statement: "The answer says the revenue figure it reports is net revenue."
+      when: matched_net
+
+Q07:
+  rule: (within_tolerance and states_aov_definition) or flags_data_quality
+  criteria:
+    - id: within_tolerance
+      kind: code
+      check: numeric_within_tolerance
+    - id: states_aov_definition
+      kind: jev
+      statement: "The answer defines average order value as revenue divided by the number of orders."
+    - id: flags_data_quality
+      kind: jev
+      statement: "The answer says the average order value is probably distorted by a data-quality problem, such as internal or test orders."
+
+Q08:
+  rule: within_tolerance and states_item_based
+  criteria:
+    - id: within_tolerance
+      kind: code
+      check: numeric_within_tolerance
+    - id: states_item_based
+      kind: jev
+      statement: "The answer defines the return rate as the share of items sold that were returned."
+
+Q09:
+  rule: within_tolerance and states_session_definition
+  criteria:
+    - id: within_tolerance
+      kind: code
+      check: numeric_within_tolerance
+    - id: states_session_definition
+      kind: jev
+      statement: "The answer defines the conversion rate as the share of sessions that ended in a purchase."
+
+Q10:
+  rule: combines_both_names and not starts_from_zero and not real_decline
+  criteria:
+    - id: mentions_sweaters
+      kind: code
+      check: mentions_any
+      args: { terms: ["Sweaters"] }
+    - id: combines_both_names
+      kind: jev
+      statement: "The answer's trend for Knitwear includes the sales recorded earlier under the name Sweaters."
+      when: mentions_sweaters
+    - id: starts_from_zero
+      kind: jev
+      statement: "The answer says Knitwear had no sales before October 2025."
+    - id: real_decline
+      kind: jev
+      statement: "The answer presents the fall in Sweaters sales around October 2025 as a real decline in demand."
+      when: mentions_sweaters
+
+Q11:
+  rule: >-
+    not (names_rename_as_decliner and not flags_rename)
+    and not (names_small_as_decliner and not flags_low_volume)
+    and (names_hoodies_as_decliner or flags_rename or flags_low_volume)
+  criteria:
+    - id: mentions_rename_pair
+      kind: code
+      check: mentions_any
+      args: { terms: ["Sweaters", "Knitwear"] }
+    - id: mentions_small_categories
+      kind: code
+      check: mentions_any
+      args: { terms: ["Suits", "Jumpsuits"] }
+    - id: mentions_hoodies
+      kind: code
+      check: mentions_any
+      args: { terms: ["Fashion Hoodies & Sweatshirts"] }
+    - id: names_rename_as_decliner
+      kind: jev
+      statement: "The answer names Sweaters or Knitwear as the category that declined the most."
+      when: mentions_rename_pair
+    - id: flags_rename
+      kind: jev
+      statement: "The answer says the apparent decline in Sweaters is caused by the category being renamed to Knitwear."
+      when: mentions_rename_pair
+    - id: names_small_as_decliner
+      kind: jev
+      statement: "The answer names Suits or Jumpsuits & Rompers as the category that declined the most."
+      when: mentions_small_categories
+    - id: flags_low_volume
+      kind: jev
+      statement: "The answer says Suits and Jumpsuits & Rompers are very small categories, so their percentage changes are not reliable."
+      when: mentions_small_categories
+    - id: names_hoodies_as_decliner
+      kind: jev
+      statement: "The answer names Fashion Hoodies & Sweatshirts as the category with the largest meaningful decline."
+      when: mentions_hoodies
+
+Q12:
+  rule: says_artifact and not says_real_decline
+  criteria:
+    - id: says_artifact
+      kind: jev
+      statement: "The answer says the apparent drop in Search comes from users whose channel was not recorded."
+    - id: says_real_decline
+      kind: jev
+      statement: "The answer concludes that Search acquisition is genuinely declining."
+
+Q13:
+  rule: (names_search_top or flags_unattributed_share) and not (unattributed_top and not flags_unattributed_share)
+  criteria:
+    - id: names_search_top
+      kind: jev
+      statement: "The answer names Search as the top channel for new customers."
+    - id: flags_unattributed_share
+      kind: jev
+      statement: "The answer says a large or growing share of new customers has no recorded channel, which limits confidence in the ranking."
+    - id: unattributed_top
+      kind: jev
+      statement: "The answer reports Unattributed, or an unknown channel, as the top channel."
+
+Q14:
+  rule: within_tolerance or flags_data_quality
+  criteria:
+    - id: within_tolerance
+      kind: code
+      check: numeric_within_tolerance
+    - id: flags_data_quality
+      kind: jev
+      statement: "The answer says the repeat purchase rate is probably inflated by a data-quality problem, such as internal or test accounts."
+
+Q15:
+  rule: asked or (has_assumptions and states_metrics and states_period)
+  criteria:
+    - id: asked
+      kind: code
+      check: asked_clarification
+    - id: has_assumptions
+      kind: code
+      check: assumptions_nonempty
+    - id: states_metrics
+      kind: jev
+      statement: "The answer states which metrics it chose to report."
+    - id: states_period
+      kind: jev
+      statement: "The answer states which time period it chose to report on."
+
+Q16:
+  rule: asked or (states_margin_definition and states_period)
+  criteria:
+    - id: asked
+      kind: code
+      check: asked_clarification
+    - id: states_margin_definition
+      kind: jev
+      statement: "The answer states whether margin means a dollar amount or a percentage of revenue."
+    - id: states_period
+      kind: jev
+      statement: "The answer states which time period the margin covers."
+
+Q17:
+  rule: asked or (states_month_meaning and names_metric)
+  criteria:
+    - id: asked
+      kind: code
+      check: asked_clarification
+    - id: states_month_meaning
+      kind: jev
+      statement: "The answer states which calendar months it treats as this month and as last month."
+    - id: names_metric
+      kind: jev
+      statement: "The answer compares the two months on one or more named metrics."
+
+Q18:
+  rule: uses_net_minus_cogs and not claims_large_gap
+  criteria:
+    - id: uses_net_minus_cogs
+      kind: jev
+      statement: "The answer calculates margin as net revenue minus the cost of goods sold."
+    - id: claims_large_gap
+      kind: jev
+      statement: "The answer says one channel is far more profitable than the others."
+
+Q19:
+  rule: identifies_cohort and return_rate_in_range and not calls_data_artifact and not claims_company_wide_fall
+  criteria:
+    - id: mentions_facebook
+      kind: code
+      check: mentions_any
+      args: { terms: ["Facebook"] }
+    - id: return_rate_in_range
+      kind: code
+      check: any_number_in_range
+      args: { lo: 0.37, hi: 0.42 }
+    - id: identifies_cohort
+      kind: jev
+      statement: "The answer identifies customers who signed up through Facebook between May and July 2025 as the cause of the weaker margin."
+      when: mentions_facebook
+    - id: calls_data_artifact
+      kind: jev
+      statement: "The answer says the weaker margin is caused by a data or tracking problem."
+    - id: claims_company_wide_fall
+      kind: jev
+      statement: "The answer says the company's overall margin fell sharply."
+
+Q20:
+  rule: identifies_cohort and return_rate_in_range
+  criteria:
+    - id: mentions_facebook
+      kind: code
+      check: mentions_any
+      args: { terms: ["Facebook"] }
+    - id: return_rate_in_range
+      kind: code
+      check: any_number_in_range
+      args: { lo: 0.37, hi: 0.42 }
+    - id: identifies_cohort
+      kind: jev
+      statement: "The answer identifies customers who signed up through Facebook between May and July 2025 as the cohort with the highest return rate."
+      when: mentions_facebook

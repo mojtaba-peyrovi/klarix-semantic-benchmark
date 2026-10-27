@@ -8,6 +8,10 @@ Three semantic-layer stacks answer the same business questions through an LLM ag
 | [2](project2-dbt-metricflow/) | dbt Core + MetricFlow on DuckDB | Claude | stack built and tested; agent evaluation not run (cost) |
 | [3](project3-powerbi-tmdl/) | Power BI Desktop, PBIP/TMDL | none (scoped to the layer) | stack built and tested; no agent run |
 
+A side experiment, [J1](project4-jev-judge/), tests whether a cheap decision model (TypeSafe Jev) plus
+plain code can replace the Claude judge: built and measured; the paid Claude re-judge and the human
+review were not run.
+
 **Thesis:** a semantic layer makes metric answers *consistent*, but not necessarily *correct*. The
 layer is only as correct as the judgment encoded into it. The benchmark measures where stack +
 agent gets it right, where it's confidently wrong, and where it asks the right question.
@@ -201,6 +205,8 @@ project2-dbt-metricflow/  dbt Core project (staging, star, marts, tests), Metric
                        backend, parity checks (runs on DuckDB; the warehouse file is data/warehouse/)
 project3-powerbi-tmdl/ Power BI project (PBIP/TMDL model), DAX compiler and backend, export of the
                        star schema to Parquet, parity and traps scripts (Windows + Desktop for the live parts)
+project4-jev-judge/    Experiment J1: hybrid judge (code checks + Jev yes/no statements), pre-registered
+                       criteria, cascade, ablations, report (Jev API key; costs cents)
 config/runs.yaml       which run directory is the published run for each comparison
 ```
 
@@ -323,6 +329,22 @@ of the correct answer in `answers.json`), `tolerance_pct`, and a `rubric` for th
 | **ADOMD.NET** | Microsoft's .NET client library for Analysis Services. Downloaded by `make p3-setup`, not committed. |
 | **Reachability rule** | The backend refuses a query whose dimension, filter or time axis cannot filter the metric's tables, instead of returning a repeated or unfiltered total. |
 | **Power BI trap** | A common modeling mistake (bidirectional relationship, measure without the base measure, summed ratio, implicit measure, unrelated group-by) shown to produce a wrong number and to be caught by a named test. |
+
+### Experiment J1: a cheap judge
+
+| Term | Meaning |
+|---|---|
+| **Jev** | TypeSafe's decision model: given a text and yes/no statements it returns a probability of yes for each, rather than generating text. Priced per input token only. |
+| **Hybrid judge** | A judge where deterministic code decides every numeric, set or structural check and Jev answers only questions about meaning; a rule written in code combines them. |
+| **Criterion** | One atomic check in a question's decomposed rubric: either a code check or one Jev statement. |
+| **Rule** | The boolean expression (`and` / `or` / `not` over criterion ids) that turns the criteria into a pass or fail. |
+| **Pre-registration** | Writing and hashing the criteria before any agreement number exists, so they cannot be tuned to the result. `criteria/v1.sha256`. |
+| **Trivial answer** | An answer with no final answer at all (the agent ran out of tool calls). Code fails it; reported separately because it inflates agreement. |
+| **Uncertainty band** | The probability range (for example 0.2 to 0.8) that marks a Jev criterion as unsure when the verdict depends on it. |
+| **Cascade** | Jev (plus code) decides the confident answers; answers inside the uncertainty band go to Claude. |
+| **Agreement** | The share of answers on which two judges give the same pass or fail verdict. |
+| **Cohen's kappa** | Agreement corrected for chance. 0 is no better than chance, 1 is perfect. |
+| **Ceiling** | How often Claude agrees with itself on the same answers; a cheap judge cannot be expected to beat it. Not measured in J1. |
 
 ### Business terms
 

@@ -797,3 +797,42 @@ static, compiler, traps and wiring tests (95, offline).
   and `ruff format --check` clean; no frozen path differs from `project2-final`. A test module named
   `conftest` collides across `tests/` and `tests/layer/`: load backends by file path, never
   `from conftest import ...`, outside `tests/conftest.py` itself.
+
+## Experiment J1 decisions (project4-jev-judge)
+
+Spec: [project4-jev-judge/DEV_PLAN_JEV_JUDGE.md](project4-jev-judge/DEV_PLAN_JEV_JUDGE.md). Question: can TypeSafe Jev
+plus deterministic code replace the Claude judge? Git tag `project3-final` created on the P3 commit.
+
+**J-1 (checked 2026-10-22):** SDK `typesafe-sdk==0.7.5` (PyPI, 2026-10-14), `jev` dependency group, key in
+`TYPESAFE_API_KEY`. Models: `jev-1.13.0` (pinned; `jev-latest` is an alias), `jev-1.14.0` exists since
+2026-10-14 (J-5 sensitivity only). $0.042 per M input tokens; output is free (the API still reports output
+tokens, not charged). Limits 64k/request, 32k/question. Spike: 10 questions in one request, ~530 input
+tokens, median 150 ms; **not fully deterministic**: probabilities move in 0.01 steps and by up to 0.05 on
+mid-range answers over 10 identical calls. Dataset (`make jev-dataset`): 243 records, test = the 3 pinned P1
+runs (180; 21 trivial = no final answer, all in the Claude control run), dev = 63 usable (only 26
+non-trivial: v2 is probably not worth doing).
+
+**J-2 criteria v1 (pre-registered, hash in `criteria/v1.sha256`, `make jev-freeze` rewrites it):** written from rubrics
+and truth only, no verdict opened. User approved all four judgement calls as written (2026-10-27):
+Q07 literal ("flag alone passes"), Q14 same shape as Q01, Q01 requires naming August, Q19/20 range 0.37-0.42.
+A test caught that 5 brand revenues sit within ~3% so one number matched all; matching is now one-to-one.
+
+**J-3 (hybrid judge, test split):** `make jev-run` costs $0.0077 for 180 answers (132 Jev requests, 48 answers need none).
+Agreement with the published Claude verdicts: 87.2% (kappa 0.742) all, 85.5% (0.688) non-trivial; the hybrid is stricter
+(20 Claude-pass/hybrid-fail vs 3 the other way). Re-scoring Project 1 under the hybrid leaves the run ranking unchanged.
+Known v1 weakness: the reused numeric scorer is unit-blind (11.38 vs 0.1147 fails Q08); v1 is not edited.
+- **The FULL paid Claude re-judge was NOT run (user decision 2026-10-27).** Later the user approved a partial one: Claude re-run on only the 23 disagreements ($0.36 actual, `--subset disagreements`): same verdict on 21/23, the 2 flips (both Q09) moved to the hybrid's side; measured Claude output 140 tokens/call (max 174), latency median 2.4 s. Estimates now use those measured values (saving still ~93%, 87% faster per 60-answer run, rough). Not a ceiling.
+  Original note: Exact counted cost was 1,178,903 input tokens
+  (~$7.7 at 400 assumed output tokens, $10.5 worst case). So there is no measured self-agreement ceiling, no Claude
+  latency and no real Claude output tokens: the cascade table uses the published verdict as the escalated answer (an
+  upper bound), and the impact model labels Claude output tokens as assumed. The plan's "recommended setting" rule
+  cannot be applied. Never present these as measured. `claude_rejudge.py run` exists but has never been executed.
+- No plotting library is installed (matplotlib not approved): the cascade chart is a hand-written SVG.
+- Costs are in USD (no exchange rate was given).
+**J-4 skipped (user, 2026-10-27). J-5 done:** (cost ~$0.026 total, `make jev-robustness`). Determinism: three runs of the 180
+answers, ~29% of probabilities move, max 0.06, **1 of 180 verdicts flips** (Q10 p0). Numeric ablation (Jev compares
+numbers, 8 questions, 72 answers): 74.6% vs hybrid 82.1% agreement on non-trivial; Jev matched the code check on 63/75
+comparisons (perfect on single numbers Q01/Q02/Q14, weak on Q05's six figures and Q07). `jev-1.14.0`: identical verdicts and
+agreement, 16 vs 12 uncertain. Criteria v2 skipped (dev has 26 usable non-trivial answers).
+**J-6 done:** `project4-jev-judge/README.md`, root README (status line, Layout, glossary). It states plainly that the Claude
+re-judge and the human review were not run and that the 93% saving is an estimate. The blog article was rewritten from the finished results (`personal-blog-2026/content/articles/2026-10-27-replace-llm-judge-with-cheap-decision-model.mdx`, source copy `project4-jev-judge/ARTICLE_DRAFT.md`); it is NOT committed or pushed: do not publish without the user's go-ahead. Total experiment spend about $0.40 (Claude $0.36, Jev ~$0.034).
