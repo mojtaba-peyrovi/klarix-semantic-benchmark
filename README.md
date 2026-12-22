@@ -1,16 +1,33 @@
+<p align="center">
+  <a href="https://klarix.consulting"><img src="docs/assets/klarix_logo.png" alt="Klarix: Data &amp; AI Consulting" width="300"></a>
+</p>
+
 # Klarix Semantic AI Benchmark
 
-Three semantic-layer stacks answer the same business questions through an LLM agent.
+More and more teams let an AI agent answer questions like "what was net revenue last month?"
+straight from the warehouse, and a semantic layer (metrics defined once, in code) is supposed to
+make those answers trustworthy. This repo tests that promise. It builds one e-commerce dataset with
+known-correct answers, plants the problems real warehouses have (a renamed category, test accounts
+in the customer table, lost attribution, an ambiguous "revenue", a returns spike), and asks the same
+20 business questions through three different semantic-layer stacks. Each stack is a standalone
+case study you can read on its own. A fourth project asks a cost question: can a cheap decision
+model plus plain code grade the agent's answers instead of an expensive LLM judge?
 
-| Project | Stack | LLM | Status |
+> **Running an older BI stack and thinking about putting AI on top of it?** I'm Mojtaba Peyrovi,
+> and this is the kind of work I do at Klarix: modernizing BI stacks and giving them AI that
+> understands the business. If you want to know how your own metrics would hold up under an
+> agent's questions, start with a free Gap Review.
+>
+> <a href="https://klarix.consulting"><img src="https://img.shields.io/badge/klarix.consulting-3d5afe?style=for-the-badge" alt="Visit klarix.consulting"></a>
+> <a href="https://klarix.consulting/pricing#gap-review"><img src="https://img.shields.io/badge/Book_a_free_Gap_Review-0f1b2d?style=for-the-badge" alt="Book a free Gap Review"></a>
+> <a href="https://klarix.consulting/readiness-check"><img src="https://img.shields.io/badge/Take_the_Readiness_Check-dce2ff?style=for-the-badge" alt="Take the Readiness Check"></a>
+
+| Project | What it is | LLM | Status |
 |---|---|---|---|
-| [1](project1-gcp-cube/) | BigQuery + Cube Core | Gemini on Vertex AI | done |
+| [1](project1-gcp-cube/) | BigQuery + Cube Core | Gemini on Vertex AI (Claude as control) | done |
 | [2](project2-dbt-metricflow/) | dbt Core + MetricFlow on DuckDB | Claude | stack built and tested; agent evaluation not run (cost) |
 | [3](project3-powerbi-tmdl/) | Power BI Desktop, PBIP/TMDL | none (scoped to the layer) | stack built and tested; no agent run |
-
-A side experiment, [J1](project4-jev-judge/), tests whether a cheap decision model (TypeSafe Jev) plus
-plain code can replace the Claude judge: built and measured; the paid Claude re-judge and the human
-review were not run.
+| [4](project4-jev-judge/) | Experiment J1: a cheap judge (code checks + TypeSafe Jev) graded against the Claude judge | Jev, Claude | built and measured on Project 1's answers; the full Claude re-judge and the human review were not run |
 
 **Thesis:** a semantic layer makes metric answers *consistent*, but not necessarily *correct*. The
 layer is only as correct as the judgment encoded into it. The benchmark measures where stack +
@@ -330,7 +347,7 @@ of the correct answer in `answers.json`), `tolerance_pct`, and a `rubric` for th
 | **Reachability rule** | The backend refuses a query whose dimension, filter or time axis cannot filter the metric's tables, instead of returning a repeated or unfiltered total. |
 | **Power BI trap** | A common modeling mistake (bidirectional relationship, measure without the base measure, summed ratio, implicit measure, unrelated group-by) shown to produce a wrong number and to be caught by a named test. |
 
-### Experiment J1: a cheap judge
+### Project 4 (Experiment J1): a cheap judge
 
 | Term | Meaning |
 |---|---|
